@@ -20,56 +20,45 @@
     </div>
 
     @if(isset($data))
-    <div class="mt-8 space-y-4">
-        {{-- Loop karena IG bisa banyak slide --}}
-        @php
-            $seen = [];
-        @endphp
-        @foreach($data['media'] ?? [] as $media)
-        @php
-            // Normalize media entry to a single URL string when possible
-            $mediaUrl = '';
-            if (is_string($media)) {
-                $mediaUrl = $media;
-            } elseif (is_array($media)) {
-                $mediaUrl = $media['url'] ?? $media['src'] ?? ($media[0] ?? '');
-            }
-
-            // compute base (scheme://host/path) to avoid duplicates that differ only by query params
-            $base = '';
-            if (!empty($mediaUrl) && is_string($mediaUrl)) {
-                $parts = parse_url($mediaUrl);
-                if ($parts !== false) {
-                    $scheme = $parts['scheme'] ?? '';
-                    $host = $parts['host'] ?? '';
-                    $path = $parts['path'] ?? '';
-                    if ($scheme !== '' && $host !== '') {
-                        $base = $scheme . '://' . $host . $path;
-                    } else {
-                        $base = $host . $path;
-                    }
-                }
-            }
-
-            if ($base !== '' && in_array($base, $seen, true)) {
-                // skip duplicate
-                continue;
-            }
-            if ($base !== '') $seen[] = $base;
-        @endphp
-
+    <div class="mt-8 space-y-6">
+        
+        {{-- Info Author --}}
         <div class="bg-white p-4 rounded-xl shadow-sm border">
-            @if($mediaUrl && strpos($mediaUrl, '.mp4') !== false)
-                <video controls class="w-full rounded-lg"><source src="{{ $mediaUrl }}" type="video/mp4"></video>
-                <a href="{{ $mediaUrl }}" class="block text-right text-purple-600 font-bold mt-2 text-sm">Download Video &darr;</a>
-                @elseif($mediaUrl)
-                <img src="{{ $mediaUrl }}" class="w-full rounded-lg">
-                <a href="{{ route('image.download') }}?url={{ urlencode($mediaUrl) }}" class="block text-right text-purple-600 font-bold mt-2 text-sm">Download Foto &darr;</a>
-            @else
-                <p class="text-sm text-gray-500">Media tidak tersedia.</p>
-            @endif
+            <h3 class="font-bold text-gray-800">{{ $data['author'] }}</h3>
+            <p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ $data['description'] }}</p>
         </div>
-        @endforeach
+
+        {{-- VIDEO SECTION --}}
+        @if(!empty($data['video']))
+            <a href="{{ route('download.media', ['url' => $data['video']]) }}" 
+               class="block w-full bg-purple-600 text-white text-center py-2 rounded mt-3 font-bold hover:bg-purple-700">
+               Download Video
+            </a>
+        @endif
+
+        {{-- IMAGES SECTION (Hanya muncul jika array media tidak kosong) --}}
+        @if(!empty($data['media']) && count($data['media']) > 0)
+            @foreach($data['media'] as $index => $imgUrl)
+            <div class="bg-white p-4 rounded-xl shadow-sm border">
+                <h3 class="font-bold text-gray-700 mb-2">Slide {{ $index + 1 }}</h3>
+                <img src="{{ route('download.media', ['url' => $imgUrl]) }}" 
+                     alt="Slide {{ $index + 1 }}" 
+                     class="w-full rounded-lg"
+                     loading="lazy">
+                <a href="{{ route('download.media', ['url' => $imgUrl]) }}" 
+                   class="block w-full bg-pink-600 text-white text-center py-2 rounded mt-3 font-bold hover:bg-pink-700">
+                   Download Foto
+                </a>
+            </div>
+            @endforeach
+        @endif
+        
+        @if(empty($data['video']) && empty($data['media']))
+            <div class="p-4 bg-red-100 text-red-600 rounded-lg text-center">
+                Media tidak ditemukan.
+            </div>
+        @endif
+
     </div>
     @endif
 </div>

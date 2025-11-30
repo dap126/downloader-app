@@ -28,33 +28,27 @@ class VideoController extends Controller
             'url' => 'required|url'
         ]);
 
-        // Ambil data dari config
         $apiKey = config('services.tiktok.key');
         $apiUrl = config('services.tiktok.url');
         $apiHost = config('services.tiktok.host');
 
         if (empty($apiUrl) || empty($apiKey)) {
-            return view('tiktok', ['error' => 'TikTok API belum dikonfigurasi. Periksa .env dan config/services.php']);
+            return view('tiktok', ['error' => 'TikTok API belum dikonfigurasi.']);
         }
 
         try {
             $response = Http::withHeaders([
                 'X-RapidAPI-Key' => $apiKey,
                 'X-RapidAPI-Host' => $apiHost
-            ])->get($apiUrl, [
-                'url' => $request->url
-            ]);
+            ])->get($apiUrl, ['url' => $request->url]);
 
             if ($response->successful()) {
-                $json = $response->json();
-                // API response received
-                $data = $this->normalizeApiResponse($json);
+                $data = $this->normalizeApiResponse($response->json());
                 return view('tiktok', ['data' => $data]);
             }
 
-            // Log non-success response
             Log::error('TikTok API request failed', ['status' => $response->status()]);
-            return view('tiktok', ['error' => 'Gagal mengambil data dari API (status ' . $response->status() . ')']);
+            return view('tiktok', ['error' => 'Gagal mengambil data dari API.']);
 
         } catch (\Throwable $e) {
             return view('tiktok', ['error' => 'Terjadi kesalahan: ' . $e->getMessage()]);
@@ -62,38 +56,31 @@ class VideoController extends Controller
     }
 
     public function processInsta(Request $request) {
-        // Validasi input URL
         $request->validate([
             'url' => 'required|url'
         ]);
 
-        // Ambil data dari config
         $apiKey = config('services.insta.key');
         $apiUrl = config('services.insta.url');
         $apiHost = config('services.insta.host');
 
         if (empty($apiUrl) || empty($apiKey)) {
-            return view('insta', ['error' => 'Instagram API belum dikonfigurasi. Periksa .env dan config/services.php']);
+            return view('insta', ['error' => 'Instagram API belum dikonfigurasi.']);
         }
 
         try {
             $response = Http::withHeaders([
                 'X-RapidAPI-Key' => $apiKey,
                 'X-RapidAPI-Host' => $apiHost
-            ])->get($apiUrl, [
-                'url' => $request->url
-            ]);
+            ])->get($apiUrl, ['url' => $request->url]);
 
             if ($response->successful()) {
-                $json = $response->json();
-                // API response received
-                $data = $this->normalizeApiResponse($json);
+                $data = $this->normalizeApiResponse($response->json());
                 return view('insta', ['data' => $data]);
             }
 
-            // Log non-success response
             Log::error('Insta API request failed', ['status' => $response->status()]);
-            return view('insta', ['error' => 'Gagal mengambil data dari API (status ' . $response->status() . ')']);
+            return view('insta', ['error' => 'Gagal mengambil data dari API.']);
 
         } catch (\Throwable $e) {
             return view('insta', ['error' => 'Terjadi kesalahan: ' . $e->getMessage()]);
@@ -102,13 +89,13 @@ class VideoController extends Controller
 
     public function processTwitter(Request $request)
     {
-
         $request->validate([
             'url' => 'required|url'
         ]);
 
         $apiUrl = config('services.twitter.url');
         $apiKey = config('services.twitter.key');
+        $apiHost = config('services.twitter.host') ?? config('services.twitter.host'); // Fallback
 
         if (empty($apiUrl) || empty($apiKey)) {
             return view('twitter', ['error' => 'Twitter API belum dikonfigurasi.']);
@@ -117,76 +104,81 @@ class VideoController extends Controller
         try {
             $response = Http::withHeaders([
                 'X-RapidAPI-Key' => $apiKey,
-                'X-RapidAPI-Host' => $apiHost ?? config('services.twitter.host')
-            ])->get($apiUrl, [
-                'url' => $request->url
-            ]);
+                'X-RapidAPI-Host' => $apiHost
+            ])->get($apiUrl, ['url' => $request->url]);
 
             if ($response->successful()) {
-                $json = $response->json();
-                        // API response received
-                $data = $this->normalizeApiResponse($json);
+                $data = $this->normalizeApiResponse($response->json());
                 return view('twitter', ['data' => $data]);
             }
 
-            // Log non-success response
             Log::error('Twitter API request failed', ['status' => $response->status()]);
-            return view('twitter', ['error' => 'Gagal mengambil data dari API (status ' . $response->status() . ')']);
+            return view('twitter', ['error' => 'Gagal mengambil data dari API.']);
 
         } catch (\Throwable $e) {
             return view('twitter', ['error' => 'Terjadi kesalahan: ' . $e->getMessage()]);
         }
     }
 
-    /**
-     * Proxy a single image URL and return it as a download.
-     * GET param: url (encoded image url)
-     */
-    public function downloadImage(Request $request)
+    public function downloadMedia(Request $request)
     {
         $url = $request->query('url');
-        if (empty($url) || !is_string($url) || !preg_match('#^https?://#i', $url)) {
-            return back()->with('error', 'URL gambar tidak valid.');
+        
+        if (empty($url)) {
+            return back()->with('error', 'URL tidak valid.');
         }
 
         try {
-            $resp = Http::withOptions(['verify' => true])->timeout(30)->get($url);
-            if (!$resp->successful()) {
-                return back()->with('error', 'Gagal mengambil gambar (status ' . $resp->status() . ').');
+            // Setup Stream agar server tidak kehabisan RAM saat download video besar
+            $response = Http::withHeaders([
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0 Safari/537.36',
+                'Referer' => 'https://www.google.com/'
+            ])
+            ->withOptions(['verify' => false, 'stream' => true]) // Aktifkan Stream
+            ->get($url);
+
+            if (!$response->successful()) {
+                return back()->with('error', 'Gagal mengambil file.');
             }
 
-            $body = $resp->body();
-            $contentType = $resp->header('Content-Type') ?? 'application/octet-stream';
+            $contentType = $response->header('Content-Type');
+            
+            // Tentukan nama file yang rapi
+            $path = parse_url($url, PHP_URL_PATH);
+            $filename = basename($path);
+            
+            // Bersihkan query params dari nama file
+            if (strpos($filename, '?') !== false) {
+                $filename = substr($filename, 0, strpos($filename, '?'));
+            }
 
-            // Determine filename from URL path or fallback
-            $path = parse_url($url, PHP_URL_PATH) ?: '';
-            $name = basename($path);
-            if (empty($name) || strpos($name, '.') === false) {
-                // try to infer extension from content-type
-                $ext = '';
-                if (strpos($contentType, 'jpeg') !== false) $ext = 'jpg';
+            // Fallback ekstensi jika nama file tidak punya ekstensi
+            if (empty($filename) || strpos($filename, '.') === false) {
+                $ext = 'jpg';
+                if (strpos($contentType, 'video') !== false) $ext = 'mp4';
                 elseif (strpos($contentType, 'png') !== false) $ext = 'png';
-                elseif (strpos($contentType, 'gif') !== false) $ext = 'gif';
                 elseif (strpos($contentType, 'webp') !== false) $ext = 'webp';
-                $name = 'image_' . time() . ($ext ? '.' . $ext : '');
+                $filename = 'media_' . time() . '.' . $ext;
             }
 
-            return response()->streamDownload(function() use ($body) {
-                echo $body;
-            }, $name, [
+            // PENTING: Gunakan streamDownload + Header Content-Disposition: attachment
+            return response()->streamDownload(function () use ($response) {
+                echo $response->getBody();
+            }, $filename, [
                 'Content-Type' => $contentType,
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"'
             ]);
 
         } catch (\Throwable $e) {
-            return back()->with('error', 'Terjadi kesalahan saat mengambil gambar: ' . $e->getMessage());
+            Log::error('Download Error: ' . $e->getMessage());
+            // Fallback: Jika server gagal proxy, redirect user ke URL asli
+            return redirect($url);
         }
     }
 
-
-
     /**
-     * Normalize various API responses into a consistent shape for views.
-     * Returns array with keys: media (array of urls), cover, author, description, video
+     * Method ini sama dengan sebelumnya, tapi pastikan tidak menghapus query params (?sig=...) 
+     * karena itu berisi token akses gambar.
      */
     private function normalizeApiResponse($response)
     {
@@ -194,302 +186,193 @@ class VideoController extends Controller
             return ['media' => [], 'cover' => '', 'author' => '', 'description' => '', 'video' => ''];
         }
 
-        // Prefer explicit `images` field from provider response (these are the post's photos)
-        if (!empty($response['images']) && is_array($response['images'])) {
-            // Normalize `images` entries to URL strings and apply strict exclusion heuristics.
-            // We compare base paths (without query) to exclude avatar/cover variants that only differ by query params.
-            $rawImages = $response['images'];
-            $media = [];
-
-            // build exclude base paths
-            $excludeBases = [];
-            if (!empty($response['author']['avatar'])) $excludeBases[] = $this->urlBase($response['author']['avatar']);
-            if (!empty($response['music_info']['cover'])) $excludeBases[] = $this->urlBase($response['music_info']['cover']);
-            if (!empty($response['cover'])) $excludeBases[] = $this->urlBase($response['cover']);
-            // Twitter / X shapes: profile image located under user.profile or user.profile_image
-            if (!empty($response['user']['profile'])) $excludeBases[] = $this->urlBase($response['user']['profile']);
-            if (!empty($response['user']['profile_image'])) $excludeBases[] = $this->urlBase($response['user']['profile_image']);
-            if (!empty($response['user']['profile_image_url_https'])) $excludeBases[] = $this->urlBase($response['user']['profile_image_url_https']);
-
-            foreach ($rawImages as $img) {
-                $url = '';
-                if (is_string($img)) {
-                    $url = $img;
-                } elseif (is_array($img)) {
-                    foreach (['url', 'src', 'image', 'link', 'original', 'path'] as $k) {
-                        if (!empty($img[$k]) && is_string($img[$k])) {
-                            $url = $img[$k];
-                            break;
-                        }
-                    }
-                }
-                if (empty($url)) continue;
-
-                $base = $this->urlBase($url);
-                // skip if base matches any known exclude base (avatar/cover)
-                $skip = false;
-                foreach ($excludeBases as $eb) {
-                    if (!empty($eb) && $eb === $base) {
-                        $skip = true;
-                        break;
-                    }
-                }
-                if ($skip) continue;
-
-                $lu = strtolower($url);
-                // additional heuristic exclusions
-                if (strpos($lu, 'avatar') !== false || strpos($lu, 'profile') !== false || strpos($lu, 'thumbnail') !== false || strpos($lu, '/thumb') !== false || strpos($lu, 'preview') !== false || strpos($lu, 'poster') !== false || strpos($lu, '/icon') !== false) continue;
-                if (preg_match('/(_thumb|-thumb|_thumbnail|-thumbnail)\./i', $url)) continue;
-                if (strpos($lu, 'thumb=') !== false || strpos($lu, 'preview=') !== false) continue;
-                if (preg_match('/(size|s)=\d{1,3}(&|$)/i', $url)) continue;
-
-                $media[] = $url;
-            }
-            $media = array_values(array_unique($media));
-        } else {
-            // Fall back to scanning the response for media-like URLs
-            $media = $this->extractMediaUrls($response);
-
-                // If nothing found, try common top-level keys used by various providers
-            if (empty($media)) {
-                $candidateKeys = ['data', 'result', 'download', 'downloads', 'video', 'media', 'items', 'post', 'response'];
-                foreach ($candidateKeys as $key) {
-                    if (!empty($response[$key])) {
-                        $candidate = $response[$key];
-                        $found = $this->extractMediaUrls($candidate);
-                        if (!empty($found)) {
-                            $media = array_merge($media, $found);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // Also check nested objects that sometimes contain download urls
-            if (empty($media)) {
-                foreach ($response as $k => $v) {
-                    if (is_array($v) && count($v) > 0) {
-                        $found = $this->extractMediaUrls($v);
-                        if (!empty($found)) {
-                            $media = array_merge($media, $found);
-                            break;
-                        }
-                    }
-                }
-            }
-        
-        // Twitter-specific: prefer images listed under `extended_entities.media` or `entities.media`
-        $twitterMedia = [];
-        if (!empty($response['extended_entities']['media']) && is_array($response['extended_entities']['media'])) {
-            foreach ($response['extended_entities']['media'] as $m) {
-                if (!empty($m['media_url_https'])) $twitterMedia[] = $m['media_url_https'];
-                elseif (!empty($m['media_url'])) $twitterMedia[] = $m['media_url'];
-                elseif (!empty($m['url'])) $twitterMedia[] = $m['url'];
-            }
-        } elseif (!empty($response['entities']['media']) && is_array($response['entities']['media'])) {
-            foreach ($response['entities']['media'] as $m) {
-                if (!empty($m['media_url_https'])) $twitterMedia[] = $m['media_url_https'];
-                elseif (!empty($m['media_url'])) $twitterMedia[] = $m['media_url'];
-                elseif (!empty($m['url'])) $twitterMedia[] = $m['url'];
-            }
-        }
-
-        // RapidAPI / other shapes: media_list, or media.photo array
-        if (empty($twitterMedia)) {
-            if (!empty($response['media_list']) && is_array($response['media_list'])) {
-                foreach ($response['media_list'] as $m) {
-                    if (!empty($m['src']) && is_string($m['src'])) $twitterMedia[] = $m['src'];
-                    elseif (!empty($m['media_url']) && is_string($m['media_url'])) $twitterMedia[] = $m['media_url'];
-                }
-            }
-
-            if (empty($twitterMedia) && !empty($response['media']['photo']) && is_array($response['media']['photo'])) {
-                foreach ($response['media']['photo'] as $p) {
-                    if (!empty($p['url'])) $twitterMedia[] = $p['url'];
-                    elseif (!empty($p['src'])) $twitterMedia[] = $p['src'];
-                    elseif (!empty($p['expandedUrl'])) $twitterMedia[] = $p['expandedUrl'];
-                }
-            }
-        }
-
-        if (!empty($twitterMedia)) {
-            // whitelist Twitter CDN hosts (pbs.twimg.com / twimg)
-            $twitterFiltered = array_values(array_filter(array_unique($twitterMedia), function ($u) {
-                $host = '';
-                $p = parse_url($u);
-                if ($p !== false && !empty($p['host'])) $host = strtolower($p['host']);
-                return (strpos($host, 'twimg') !== false || strpos($host, 'pbs.twimg.com') !== false || strpos($host, 'twitter') !== false);
-            }));
-            if (!empty($twitterFiltered)) {
-                $media = $twitterFiltered;
-            }
-        }
-        }
-
-        // If we got a mixture of images and other URLs, filter to image-like URLs for the `media` list
-        $imagesOnly = [];
-        foreach ($media as $m) {
-            if (!is_string($m)) continue;
-            if (preg_match('/\.(jpe?g|png|webp|gif)(\?|$)/i', $m) || stripos($m, '/image/') !== false) {
-                $imagesOnly[] = $m;
-            }
-        }
-
-        // Build an exclude list from common non-post locations (author avatar, music cover, comments, replies)
-        $excludeUrls = [];
-        if (!empty($response['author'])) {
-            $excludeUrls = array_merge($excludeUrls, $this->extractMediaUrls($response['author']));
-            if (!empty($response['author']['avatar'])) $excludeUrls[] = $response['author']['avatar'];
-        }
-        if (!empty($response['music_info'])) {
-            $excludeUrls = array_merge($excludeUrls, $this->extractMediaUrls($response['music_info']));
-            if (!empty($response['music_info']['cover'])) $excludeUrls[] = $response['music_info']['cover'];
-        }
-        if (!empty($response['cover'])) $excludeUrls[] = $response['cover'];
-        if (!empty($response['user'])) {
-            $excludeUrls = array_merge($excludeUrls, $this->extractMediaUrls($response['user']));
-        }
-        // comments/replies often contain avatars or screenshots; exclude their images
-        if (!empty($response['comments'])) $excludeUrls = array_merge($excludeUrls, $this->extractMediaUrls($response['comments']));
-        if (!empty($response['replies'])) $excludeUrls = array_merge($excludeUrls, $this->extractMediaUrls($response['replies']));
-
-        // Normalize excludes and add heuristic patterns (avatar/profile/thumb/icon/thumbnail)
-        $excludeUrls = array_values(array_unique(array_filter(array_map('strval', $excludeUrls))));
-
-        $media = [];
-        if (!empty($imagesOnly)) {
-            foreach (array_values(array_unique($imagesOnly)) as $u) {
-                $lu = strtolower($u);
-                // skip if exactly matches an excluded URL
-                if (in_array($u, $excludeUrls, true)) continue;
-                // skip if URL contains avatar/profile/thumb/icon/emoji indicators
-                if (strpos($lu, 'avatar') !== false || strpos($lu, 'profile') !== false || strpos($lu, '/icon') !== false || strpos($lu, 'emoji') !== false) continue;
-
-                // skip common thumbnail/preview indicators (path or filename)
-                if (strpos($lu, 'thumbnail') !== false || strpos($lu, '/thumb') !== false || strpos($lu, '/thumbnails') !== false || strpos($lu, '/thumbs') !== false || strpos($lu, 'preview') !== false || strpos($lu, 'poster') !== false) continue;
-                if (strpos($lu, 'profile_image') !== false || strpos($lu, 'profile_pic') !== false) continue;
-                if (strpos($lu, 'thumb=') !== false || strpos($lu, 'preview=') !== false) continue;
-                if (preg_match('/(_thumb|-thumb|_thumbnail|-thumbnail)\./i', $u)) continue;
-
-                // skip very small thumbnail patterns or query params indicating tiny sizes
-                if (preg_match('/(size|s)=\d{1,3}(&|$)/i', $u)) continue;
-
-                $media[] = $u;
-            }
-            $media = array_values($media);
-        } else {
-            // Keep whatever media we found (e.g., video URLs) if no images found
-            $media = array_values(array_unique($media));
-        }
-
-        // pick cover: first non-mp4 image
+        $mediaImages = [];
+        $videoUrl = '';
         $cover = '';
-        foreach ($media as $m) {
-            if (is_string($m) && strpos($m, '.mp4') === false) {
-                $cover = $m;
-                break;
-            }
-        }
 
-        // pick video: first mp4
-        $video = '';
-        foreach ($media as $m) {
-            if (is_string($m) && strpos($m, '.mp4') !== false) {
-                $video = $m;
-                break;
-            }
-        }
+        // --- STEP 1: CARI GAMBAR (Prioritas Utama - TikTok Slide) ---
+        $candidates = [];
+        $this->recursiveFindImages($response, $candidates);
 
-        // If still no video found, try to look for known video keys directly
-        if (empty($video)) {
-            $videoKeys = ['videoUrl', 'video_url', 'downloadUrl', 'download_url', 'play', 'playAddr', 'play_url'];
-            foreach ($videoKeys as $vk) {
-                if (!empty($response[$vk]) && is_string($response[$vk]) && preg_match('#^https?://#i', $response[$vk])) {
-                    $video = $response[$vk];
-                    break;
+        if (!empty($candidates)) {
+            $uniqueMap = [];
+            foreach ($candidates as $img) {
+                if (!is_string($img) || !preg_match('#^https?://#i', $img)) continue;
+                $low = strtolower($img);
+                
+                // Filter Sampah
+                if (strpos($low, 'avatar') !== false || strpos($low, 'profile') !== false || 
+                    strpos($low, 'music') !== false || strpos($low, 'cover') !== false || 
+                    strpos($low, 'thumb') !== false || strpos($low, 'icon') !== false ||
+                    strpos($low, 'min.') !== false) {
+                    continue;
+                }
+
+                $path = strtok($img, '?'); 
+                if (!in_array($path, $uniqueMap)) {
+                    $uniqueMap[] = $path;
+                    $mediaImages[] = $img;
                 }
             }
         }
 
-        // Filter out obvious audio-only URLs (e.g. mime_type=audio, hosts containing 'music')
-        if (!empty($media)) {
-            $videoCandidates = array_values(array_filter($media, function ($u) {
-                if (!is_string($u)) return false;
-                $low = strtolower($u);
-                if (strpos($low, 'mime_type=audio') !== false) return false;
-                if (preg_match('#//[^/]*music#i', $u)) return false;
-                if (preg_match('#\.mp4($|[\?])#i', $u)) return true;
-                if (strpos($low, '/video/') !== false) return true;
-                return false;
-            }));
+        // --- STEP 2: CARI VIDEO NO-WATERMARK (Hanya jika gambar kosong) ---
+        if (empty($mediaImages)) {
+            
+            // A. CEK PRIORITAS TINGGI (Key yang pasti No-Watermark di banyak API)
+            // Cek langsung path umum RapidAPI TikTok
+            $priorityKeys = ['hdplay', 'nwm_video_url', 'nwm_video_url_HQ', 'video_no_watermark', 'hd_play', 'play'];
+            
+            // Fungsi helper kecil untuk cek key di root data
+            $checkPriority = function($dataset) use ($priorityKeys) {
+                if(!is_array($dataset)) return null;
+                foreach($priorityKeys as $pk) {
+                    if(!empty($dataset[$pk]) && is_string($dataset[$pk])) return $dataset[$pk];
+                }
+                return null;
+            };
 
-                if (!empty($videoCandidates)) {
-                $video = $videoCandidates[0];
+            // Cek di root level dan level 'data'
+            $videoUrl = $checkPriority($response);
+            if(empty($videoUrl)) $videoUrl = $checkPriority($response['data'] ?? []);
+
+            // B. Jika tidak ketemu di key prioritas, LAKUKAN DEEP SEARCH PINTAR
+            if (empty($videoUrl)) {
+                
+                // Cek Twitter Variant dulu (kualitas HD)
+                $variants = $response['extended_entities']['media'][0]['video_info']['variants'] ?? 
+                            $response['data']['extended_entities']['media'][0]['video_info']['variants'] ?? 
+                            $response['variants'] ?? [];
+                
+                if (!empty($variants)) {
+                    $bestBitrate = -1;
+                    foreach ($variants as $v) {
+                        if (($v['content_type'] ?? '') == 'video/mp4' && isset($v['bitrate']) && $v['bitrate'] > $bestBitrate) {
+                            $bestBitrate = $v['bitrate'];
+                            $videoUrl = $v['url'];
+                        }
+                    }
+                }
+
+                // Cek Recursive Video (Dengan Blacklist Watermark)
+                if (empty($videoUrl)) {
+                    $videoCandidates = [];
+                    $this->recursiveFindVideos($response, $videoCandidates);
+                    if (!empty($videoCandidates)) {
+                        // Ambil yang terakhir ditemukan (kadang yang HD ditaruh di bawah)
+                        // atau ambil yang pertama jika array cuma 1
+                        $videoUrl = $videoCandidates[0]; 
+                    }
+                }
             }
         }
 
-        // author & description heuristics
-        $author = $response['author']['nickname'] ?? $response['author']['name'] ?? $response['author'] ?? '';
-        if (is_array($author)) {
-            $author = $author[0] ?? '';
+        // --- STEP 3: METADATA ---
+        $author = $response['author']['nickname'] ?? $response['author']['unique_id'] ?? $response['author']['name'] ?? 'User';
+        $description = $response['description'] ?? $response['desc'] ?? $response['title'] ?? $response['text'] ?? '';
+        
+        $cover = $response['cover'] ?? $response['origin_cover'] ?? ($response['data']['cover'] ?? '');
+        if (empty($cover) && !empty($mediaImages)) {
+            $cover = $mediaImages[0];
         }
-        $description = $response['description'] ?? $response['desc'] ?? $response['title'] ?? '';
 
         return [
-            'media' => array_values(array_filter($media)),
+            'media' => array_values($mediaImages),
+            'video' => $videoUrl,
             'cover' => $cover,
             'author' => $author,
-            'description' => $description,
-            'video' => $video,
+            'description' => $description
         ];
     }
+    
+    // Helper untuk membandingkan URL tanpa query params
+    private function cleanUrlBase($url) {
+        return strtok($url, '?');
+    }
 
-    /**
-     * Recursively extract URL-like strings from response arrays.
-     */
-    private function extractMediaUrls($data, $limit = 20)
+    private function extractMediaUrls($data, $limit = 30)
     {
+        // (Tetap sama seperti kode sebelumnya)
         $found = [];
         $count = 0;
-
         $walker = function ($node) use (&$walker, &$found, &$count, $limit) {
             if ($count >= $limit) return;
-
             if (is_string($node)) {
-                if (preg_match('#^https?://#i', $node)) {
+                if (preg_match('#^https?://.*(jpg|jpeg|png|webp|mp4)#i', $node)) {
                     $found[] = $node;
                     $count++;
                 }
                 return;
             }
-
             if (is_array($node)) {
-                foreach ($node as $k => $v) {
+                foreach ($node as $v) {
                     if ($count >= $limit) break;
                     $walker($v);
                 }
             }
         };
-
         $walker($data);
-
-        // dedupe preserving order
-        $unique = array_values(array_unique($found));
-        return $unique;
+        return array_values(array_unique($found));
     }
 
     /**
-     * Return scheme://host/path (no query or fragment) for a URL string.
+     * Helper: Mencari URL GAMBAR (jpg, png, webp) di kedalaman JSON berapapun
      */
-    private function urlBase($url)
-    {
-        if (!is_string($url) || $url === '') return '';
-        $parts = parse_url($url);
-        if ($parts === false) return '';
-        $scheme = $parts['scheme'] ?? '';
-        $host = $parts['host'] ?? '';
-        $path = $parts['path'] ?? '';
-        if ($scheme === '' || $host === '') return $host . $path;
-        return $scheme . '://' . $host . $path;
+    private function recursiveFindImages($data, &$results) {
+        if (is_array($data)) {
+            // Jika ada key 'images', prioritas ambil isinya
+            if (isset($data['images']) && is_array($data['images'])) {
+                foreach ($data['images'] as $img) {
+                     if (is_string($img)) $results[] = $img;
+                     elseif (isset($img['url_list'][0])) $results[] = $img['url_list'][0];
+                     elseif (isset($img['url'])) $results[] = $img['url'];
+                }
+            }
+
+            foreach ($data as $key => $value) {
+                // Skip key yang berisi metadata user/music agar tidak salah ambil avatar/cover lagu
+                if ($key === 'author' || $key === 'music' || $key === 'music_info' || $key === 'owner' || $key === 'u_info') continue;
+                $this->recursiveFindImages($value, $results);
+            }
+        } elseif (is_string($data)) {
+            // Regex mencari ekstensi gambar
+            if (preg_match('/\.(jpe?g|webp|png)(\?|$)/i', $data)) {
+                $results[] = $data;
+            }
+        }
+    }
+
+    /**
+     * Helper: Mencari URL VIDEO (mp4) di kedalaman JSON berapapun
+     */
+/**
+     * Helper: Mencari URL VIDEO (mp4) tapi MENGHINDARI key watermark
+     */
+    private function recursiveFindVideos($data, &$results) {
+        if (is_array($data)) {
+            foreach ($data as $key => $value) {
+                // --- BLACKLIST KEYS ---
+                // Skip key yang mengandung indikator Audio atau Watermark
+                // 'wm' = watermark, 'sound' = audio, 'music' = audio
+                if (strpos($key, 'music') !== false || 
+                    strpos($key, 'sound') !== false || 
+                    strpos($key, 'wm') !== false ||         // Blokir 'wmplay', 'wm_video'
+                    strpos($key, 'watermark') !== false) {  // Blokir 'video_watermark'
+                    continue; 
+                }
+
+                $this->recursiveFindVideos($value, $results);
+            }
+        } elseif (is_string($data)) {
+            // Regex link mp4
+            if (preg_match('#^https?://.*\.mp4(\?|$)#i', $data)) {
+                // Double check: jangan ambil jika URL sendiri mengandung kata watermark
+                if (strpos($data, 'music') === false && 
+                    strpos($data, '.mp3') === false &&
+                    strpos($data, 'watermark') === false) {
+                    $results[] = $data;
+                }
+            }
+        }
     }
 }

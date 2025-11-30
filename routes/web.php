@@ -19,6 +19,6 @@ Route::controller(VideoController::class)->group(function () {
     // Twitter / X
     Route::get('/x', 'indexTwitter')->name('twitter.index');
     Route::post('/x', 'processTwitter')->name('twitter.process');
-    // Single image download proxy (forces download from server)
-    Route::get('/download-image', 'downloadImage')->name('image.download');
+
+    Route::get('/download-media', [VideoController::class, 'downloadMedia'])->name('download.media');
 });

@@ -4,15 +4,18 @@
 
 @section('content')
 <div class="max-w-xl mx-auto">
+    {{-- FORM INPUT --}}
     <div class="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
         <h2 class="text-2xl font-bold mb-6 flex items-center justify-center gap-2">
-            <i class="fab fa-twitter text-black"></i> Twitter Downloader
+            {{-- Icon Twitter --}}
+            <svg class="w-6 h-6 text-black" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg>
+            Twitter Downloader
         </h2>
         
         <form action="{{ route('twitter.process') }}" method="POST" class="flex flex-col gap-4">
             @csrf
-            <input type="text" name="url" required placeholder="Tempel link Tweet..." 
-                   class="w-full p-4 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800 bg-gray-50">
+            <input type="text" name="url" required placeholder="Paste Tweet URL here..." 
+                   class="w-full p-4 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black bg-gray-50">
             <button type="submit" class="bg-black text-white py-3 rounded-lg font-bold hover:bg-gray-800 transition">
                 CHECK TWEET
             </button>
@@ -20,77 +23,61 @@
     </div>
 
     @if(isset($data))
-    <div class="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-        @php
-            $description = is_string($data['description'] ?? '') ? $data['description'] : 'Tweet Content';
-            $videoUrl = '';
-            $video = $data['video'] ?? null;
+    <div class="mt-8 space-y-6">
 
-            if (is_string($video)) {
-                $videoUrl = $video;
-            } elseif (is_array($video)) {
-                if (!empty($video['HD']) && is_string($video['HD'])) {
-                    $videoUrl = $video['HD'];
-                } elseif (!empty($video['SD']) && is_string($video['SD'])) {
-                    $videoUrl = $video['SD'];
-                } elseif (isset($video[0]) && is_string($video[0])) {
-                    $videoUrl = $video[0];
-                } elseif (!empty($video['url']) && is_string($video['url'])) {
-                    $videoUrl = $video['url'];
-                }
-            }
-        @endphp
+        {{-- BAGIAN 1: INFO TWEET --}}
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            @if(!empty($data['author']) && $data['author'] !== 'Unknown')
+                <div class="font-bold text-lg mb-2 text-gray-900">{{ $data['author'] }}</div>
+            @endif
+            <p class="text-gray-700 whitespace-pre-wrap">{{ $data['description'] }}</p>
+        </div>
 
-        <p class="text-sm text-gray-600 mb-4">{{ $description }}</p>
+        {{-- BAGIAN 2: VIDEO PLAYER (Jika ada) --}}
+        @if(!empty($data['video']))
+            <a href="{{ route('download.media', ['url' => $data['video']]) }}" 
+               class="block w-full bg-black text-white text-center py-3 rounded-lg font-bold hover:bg-gray-800 transition">
+                Download Video (MP4)
+            </a>
+        @endif
 
-        {{-- Compute images first and show ONLY one output (images OR video OR message) --}}
-        @php
-            $images = [];
-            foreach ($data['media'] ?? [] as $m) {
-                if (!is_string($m)) continue;
-                $low = strtolower($m);
-                // require image extension and prefer Twitter CDN hosts
-                if (preg_match('/\.(jpe?g|png|webp|gif)(\?|$)/i', $m) || stripos($low, '/image/') !== false) {
-                    // basic exclusion heuristics (thumbnail/profile)
-                    if (strpos($low, 'avatar') !== false || strpos($low, 'profile') !== false || strpos($low, 'thumbnail') !== false || strpos($low, '/thumb') !== false || strpos($low, 'preview') !== false) continue;
-                    // prefer twitter cdn hosts
-                    $host = '';
-                    $parts = parse_url($m);
-                    if ($parts !== false && !empty($parts['host'])) $host = strtolower($parts['host']);
-                    if (strpos($host, 'pbs.twimg.com') === false && strpos($host, 'twimg') === false && strpos($host, 'twitter') === false) continue;
-                    $images[] = $m;
-                }
-            }
-            $images = array_values(array_unique($images));
-        @endphp
-
-        @if(!empty($images))
-        <div class="mt-6 space-y-4">
-            <h3 class="font-bold">Gambar</h3>
-            <div class="grid grid-cols-1 gap-4">
-                @foreach($images as $img)
-                    <div class="bg-white p-4 rounded-lg border">
-                        <img src="{{ $img }}" class="w-full rounded-lg mb-2">
-                        <a href="{{ route('image.download') }}?url={{ urlencode($img) }}" class="text-sm text-black font-bold">Download Gambar &darr;</a>
+        {{-- BAGIAN 3: GAMBAR (Jika ada) --}}
+        @if(!empty($data['media']) && count($data['media']) > 0)
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+            <h3 class="font-bold text-gray-800 mb-4 border-b pb-2">Media Gambar</h3>
+            <div class="grid grid-cols-1 gap-6">
+                @foreach($data['media'] as $img)
+                    <div class="border rounded-lg p-2 bg-gray-50">
+                        {{-- Menggunakan Route Proxy agar gambar tidak broken & bisa didownload --}}
+                        <img src="{{ route('download.media', ['url' => $img]) }}" 
+                             class="w-full rounded-lg mb-3 shadow-sm" 
+                             alt="Tweet Media"
+                             loading="lazy">
+                        
+                        <a href="{{ route('download.media', ['url' => $img]) }}" 
+                           class="block w-full border-2 border-black text-black text-center py-2 rounded font-bold hover:bg-black hover:text-white transition">
+                            Download Gambar &darr;
+                        </a>
                     </div>
                 @endforeach
             </div>
         </div>
-        @else
-            @if($videoUrl)
-            <div class="rounded-lg overflow-hidden bg-black">
-                <video controls class="w-full">
-                    <source src="{{ $videoUrl }}" type="video/mp4">
-                </video>
-            </div>
-
-            <a href="{{ $videoUrl }}" download class="block w-full border-2 border-black text-black text-center py-3 rounded-lg mt-4 font-bold hover:bg-black hover:text-white transition">
-                Download MP4
-            </a>
-            @else
-                <p class="text-sm text-gray-500">Video tidak tersedia.</p>
-            @endif
         @endif
+
+        {{-- ERROR HANDLING --}}
+        @if(empty($data['video']) && empty($data['media']))
+            <div class="p-4 bg-gray-100 text-gray-600 rounded-lg text-center border border-gray-300">
+                Tidak ada media (Video/Gambar) yang ditemukan di Tweet ini.
+            </div>
+        @endif
+        
+    </div>
+    @endif
+
+    {{-- PESAN ERROR --}}
+    @if(isset($error))
+    <div class="mt-6 p-4 bg-red-100 text-red-700 rounded-lg text-center border border-red-200">
+        {{ $error }}
     </div>
     @endif
 </div>
