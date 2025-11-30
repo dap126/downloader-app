@@ -21,12 +21,6 @@
 
     @if(isset($data))
     <div class="mt-8 space-y-6">
-        
-        {{-- Info Author --}}
-        <div class="bg-white p-4 rounded-xl shadow-sm border">
-            <h3 class="font-bold text-gray-800">{{ $data['author'] }}</h3>
-            <p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ $data['description'] }}</p>
-        </div>
 
         {{-- VIDEO SECTION --}}
         @if(!empty($data['video']))

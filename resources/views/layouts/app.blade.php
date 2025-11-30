@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title') | Super Downloader</title>
+    <title>@yield('title') Downloader</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
@@ -12,7 +12,7 @@
     <nav class="bg-white shadow-sm border-b">
         <div class="container mx-auto px-4 py-4 flex justify-between items-center">
             <a href="{{ route('home') }}" class="font-bold text-xl tracking-tight text-blue-600">
-                <i class="fas fa-bolt mr-2"></i>MyDownloader
+                <i class="fas fa-bolt mr-2"></i>Downloader App
             </a>
             <div class="space-x-4 text-sm font-medium">
                 <a href="{{ route('tiktok.index') }}" class="hover:text-pink-500 {{ Request::is('tiktok') ? 'text-pink-600' : '' }}">TikTok</a>
@@ -33,7 +33,7 @@
     </main>
 
     <footer class="bg-white border-t mt-8 py-6 text-center text-sm text-gray-500">
-        &copy; {{ date('Y') }} MyDownloader. Built with Laravel.
+        &copy; {{ date('Y') }} Downloader App. Built with Laravel.
     </footer>
 
 </body>

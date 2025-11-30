@@ -21,16 +21,7 @@
 
     @if(isset($data))
     <div class="mt-8 space-y-6">
-
-        {{-- INFO AUTHOR --}}
-        <div class="bg-white p-4 rounded-xl shadow-sm border flex items-start gap-4">
-            <img src="{{ $data['cover'] ?: 'https://via.placeholder.com/50' }}" class="w-12 h-12 rounded-full object-cover bg-gray-200">
-            <div>
-                <h4 class="font-bold text-gray-800">{{ $data['author'] }}</h4>
-                <p class="text-sm text-gray-600 mt-1 line-clamp-2">{{ $data['description'] }}</p>
-            </div>
-        </div>
-
+        
         {{-- KONDISI 1: JIKA ADA GAMBAR SLIDE (PHOTO MODE) --}}
         @if(!empty($data['media']) && count($data['media']) > 0)
             <div class="bg-white p-4 rounded-xl shadow-sm border">

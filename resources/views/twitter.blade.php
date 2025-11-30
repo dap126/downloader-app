@@ -25,15 +25,7 @@
     @if(isset($data))
     <div class="mt-8 space-y-6">
 
-        {{-- BAGIAN 1: INFO TWEET --}}
-        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            @if(!empty($data['author']) && $data['author'] !== 'Unknown')
-                <div class="font-bold text-lg mb-2 text-gray-900">{{ $data['author'] }}</div>
-            @endif
-            <p class="text-gray-700 whitespace-pre-wrap">{{ $data['description'] }}</p>
-        </div>
-
-        {{-- BAGIAN 2: VIDEO PLAYER (Jika ada) --}}
+        {{-- BAGIAN 1: VIDEO PLAYER (Jika ada) --}}
         @if(!empty($data['video']))
             <a href="{{ route('download.media', ['url' => $data['video']]) }}" 
                class="block w-full bg-black text-white text-center py-3 rounded-lg font-bold hover:bg-gray-800 transition">
@@ -41,7 +33,7 @@
             </a>
         @endif
 
-        {{-- BAGIAN 3: GAMBAR (Jika ada) --}}
+        {{-- BAGIAN 2: GAMBAR (Jika ada) --}}
         @if(!empty($data['media']) && count($data['media']) > 0)
         <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
             <h3 class="font-bold text-gray-800 mb-4 border-b pb-2">Media Gambar</h3>
